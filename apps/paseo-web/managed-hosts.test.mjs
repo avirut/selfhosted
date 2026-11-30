@@ -54,3 +54,35 @@ test('invalid config or malformed existing storage is preserved and blocks start
   assert.throws(() => reconcileHosts([], { version: 1, hosts: [host('one'), host('one')] }));
   assert.throws(() => reconcileHosts([], { version: 1, hosts: [{ ...host('one'), offer: { ...host('one').offer, relay: { endpoint: 'relay.example.com:80', useTls: false } } }] }));
 });
+
+const direct = (name, extra = {}) => ({ name, serverId: `srv_${name}`, endpoint: 'web.example.com:443', useTls: true, ...extra });
+
+test('direct host replaces its relay connection and carries the configured password', () => {
+  const browser = storage();
+  applyConfiguration(browser, config);
+  const saved = JSON.parse(browser.getItem(REGISTRY_KEY));
+  saved[0].connections.push({ id: 'via:srv_x', type: 'routed', originServerId: 'srv_x' });
+  browser.setItem(REGISTRY_KEY, JSON.stringify(saved));
+  const next = applyConfiguration(browser, { version: 1, hosts: [direct('one', { password: 'secret' })] });
+  assert.deepEqual(next.map(x => x.serverId), ['srv_one']);
+  assert.deepEqual(next[0].connections.map(x => x.id), ['direct:web.example.com:443', 'via:srv_x']);
+  assert.equal(next[0].connections[0].type, 'directTcp');
+  assert.equal(next[0].connections[0].useTls, true);
+  assert.equal(next[0].preferredConnectionId, 'direct:web.example.com:443');
+  assert.equal(next[0].password, 'secret');
+  assert.deepEqual(JSON.parse(browser.getItem(MANAGED_KEY)), ['srv_one']);
+});
+
+test('direct and relay hosts can be configured together', () => {
+  const next = applyConfiguration(storage(), { version: 1, hosts: [direct('one'), host('two')] });
+  assert.deepEqual(next.map(x => x.connections[0].type), ['directTcp', 'relay']);
+  assert.equal(next[0].password, undefined);
+});
+
+test('invalid direct hosts are rejected', () => {
+  for (const bad of [direct('one', { endpoint: 'web.example.com' }), direct('one', { useTls: 'yes' }),
+    direct('one', { password: '' }), direct('one', { serverId: 'one' }), { ...host('one'), serverId: 'srv_one' }]) {
+    assert.throws(() => reconcileHosts([], { version: 1, hosts: [bad] }));
+  }
+  assert.throws(() => reconcileHosts([], { version: 1, hosts: [direct('one'), host('one')] }));
+});
