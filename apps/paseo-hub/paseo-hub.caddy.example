@@ -38,6 +38,12 @@ hub.example.com {
             header Authorization "Bearer *"
         }
         reverse_proxy @hubCliDeploy paseo-hub:3000
+        @hubAgentMcp {
+            method POST GET DELETE
+            path_regexp ^/agent-(executions|sessions)/[0-9a-f-]+/mcp$
+            header Authorization "Bearer *"
+        }
+        reverse_proxy @hubAgentMcp paseo-hub:3000
         reverse_proxy /outpost.goauthentik.io/* http://authentik:9000
         forward_auth http://authentik:9000 {
             uri /outpost.goauthentik.io/auth/caddy
