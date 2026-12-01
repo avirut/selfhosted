@@ -26,6 +26,18 @@ hub.example.com {
             path_regexp hubTriggerWebhook ^/webhooks/[^/]+$
         }
         reverse_proxy @hubTriggerWebhook paseo-hub:3000
+        @hubCliRead {
+            method GET
+            path /api/v1/projects /api/v1/triggers /api/v1/configuration-resources
+            header Authorization "Bearer *"
+        }
+        reverse_proxy @hubCliRead paseo-hub:3000
+        @hubCliDeploy {
+            method POST
+            path /api/v1/triggers/validate /api/v1/triggers/install /api/v1/configurations/validate /api/v1/configurations/install
+            header Authorization "Bearer *"
+        }
+        reverse_proxy @hubCliDeploy paseo-hub:3000
         reverse_proxy /outpost.goauthentik.io/* http://authentik:9000
         forward_auth http://authentik:9000 {
             uri /outpost.goauthentik.io/auth/caddy
