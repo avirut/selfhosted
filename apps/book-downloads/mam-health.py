@@ -7,6 +7,7 @@ from pathlib import Path
 import stat
 import subprocess
 import sys
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -112,6 +113,22 @@ def books_trackers():
         return {"error": "books client unreachable"}
 
 
+def prowlarr_session():
+    url = os.environ.get("MAM_PROWLARR_URL")
+    if not url:
+        return None
+    host = os.environ.get("MAM_PROWLARR_HOST")
+    try:
+        key = Path(os.environ["MAM_PROWLARR_KEY_FILE"]).read_text().strip()
+        query = urllib.parse.urlencode({"query": "Sanderson", "indexerIds": os.environ.get("MAM_PROWLARR_INDEXER", "25"), "type": "search", "limit": 1})
+        headers = {"X-Api-Key": key, **({"Host": host} if host else {})}
+        request = urllib.request.Request(url.rstrip("/") + "/api/v1/search?" + query, headers=headers)
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return {"results": len(json.load(response))}
+    except Exception:
+        return {"error": "prowlarr unreachable"}
+
+
 def evaluate(account):
     values = {}
     for key in ("uploaded_bytes", "downloaded_bytes", "seedbonus", "wedges"):
@@ -182,6 +199,10 @@ def main():
         books = books_trackers()
         account["books"] = books
         account["actions"] += seeding_actions(account, books, now)
+        prowlarr = prowlarr_session()
+        account["prowlarr"] = prowlarr
+        if prowlarr and not prowlarr.get("results"):
+            account["actions"].append("Prowlarr's MyAnonamouse search failed; its MAM session may have expired.")
         snapshot = {"checkedAt": checked, "status": "action-required" if account["actions"] else "ok", **account}
         atomic_write(SNAPSHOT, json.dumps(snapshot, indent=2) + "\n")
         print(json.dumps(snapshot))

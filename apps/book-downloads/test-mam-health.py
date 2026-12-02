@@ -149,6 +149,34 @@ class AccountHealthTests(unittest.TestCase):
         self.assertEqual(result, {"torrents": 2, "notWorking": 1, "message": "client not allowed"})
         self.assertNotIn("secret", json.dumps(result))
 
+    def test_prowlarr_search_keeps_its_session_used_without_grabbing(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            key = Path(temporary) / "key"
+            key.write_text("api-key\n")
+            seen = []
+
+            def urlopen(request, timeout):
+                seen.append(request)
+                return io.BytesIO(json.dumps(replies.pop(0)).encode())
+
+            env = {"MAM_PROWLARR_URL": "http://arr.invalid/prowlarr/", "MAM_PROWLARR_HOST": "arr.example", "MAM_PROWLARR_KEY_FILE": str(key)}
+            replies = [[{"guid": "a"}], []]
+            with patch.dict(os.environ, env), patch.object(health.urllib.request, "urlopen", urlopen):
+                self.assertEqual(health.prowlarr_session(), {"results": 1})
+                self.assertEqual(health.prowlarr_session(), {"results": 0})
+            with patch.dict(os.environ, env), patch.object(health.urllib.request, "urlopen", side_effect=OSError):
+                self.assertEqual(health.prowlarr_session(), {"error": "prowlarr unreachable"})
+            with patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("MAM_PROWLARR_URL", None)
+                self.assertIsNone(health.prowlarr_session())
+        url = seen[0].full_url
+        self.assertTrue(url.startswith("http://arr.invalid/prowlarr/api/v1/search?"))
+        self.assertIn("indexerIds=25", url)
+        self.assertIn("limit=1", url)
+        self.assertEqual(seen[0].get_header("X-api-key"), "api-key")
+        self.assertEqual(seen[0].get_header("Host"), "arr.example")
+        self.assertTrue(all("download" not in r.full_url and "grab" not in r.full_url for r in seen))
+
 
 if __name__ == "__main__":
     unittest.main()
