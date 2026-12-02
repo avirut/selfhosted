@@ -17,6 +17,7 @@ COOKIE = STATE / "mam-account-cookie"
 SNAPSHOT = STATE / "mam-health.json"
 GIB = 1024**3
 STALLED_UPLOAD = timedelta(days=7)
+CHECK_INTERVAL = timedelta(days=14)
 
 REQUEST = r'''
 import http.cookies, json, sys, urllib.request
@@ -24,7 +25,7 @@ try:
     cookie = json.load(sys.stdin)["cookie"]
     request = urllib.request.Request(
         "https://www.myanonamouse.net/jsonLoad.php",
-        headers={"Cookie": "mam_id=" + cookie},
+        headers={"Cookie": "mam_id=" + cookie, "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"},
     )
     with urllib.request.urlopen(request, timeout=25) as response:
         rotated = http.cookies.SimpleCookie()
@@ -64,6 +65,16 @@ def reserve_attempt(now):
         except (OSError, ValueError, KeyError, TypeError):
             raise ValueError("Invalid MAM check timestamp; inspect local state before polling") from None
         if (now - last).total_seconds() < 86400:
+            return False
+    previous = previous_account()
+    if previous:
+        try:
+            last = datetime.fromisoformat(previous["checkedAt"])
+            if last.tzinfo is None:
+                raise ValueError("Missing timezone")
+        except (ValueError, KeyError, TypeError):
+            raise ValueError("Invalid MAM check timestamp; inspect local state before polling") from None
+        if now - last < CHECK_INTERVAL:
             return False
     atomic_write(attempt, json.dumps({"checkedAt": now.isoformat()}) + "\n")
     return True
@@ -175,7 +186,7 @@ def main():
     checked = now.isoformat()
     try:
         if not reserve_attempt(now):
-            print("MAM account check skipped: the previous attempt was less than 24 hours ago.")
+            print("MAM account check skipped: the last check is too recent.")
             return 0
         info = COOKIE.lstat()
         if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:

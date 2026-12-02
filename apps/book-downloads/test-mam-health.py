@@ -87,13 +87,27 @@ class AccountHealthTests(unittest.TestCase):
         now = datetime(2026, 10, 7, 20, 0, tzinfo=timezone.utc)
         with tempfile.TemporaryDirectory() as temporary:
             snapshot = Path(temporary) / "health.json"
-            snapshot.write_text(json.dumps({"checkedAt": now.isoformat()}))
+            snapshot.write_text(json.dumps({"checkedAt": now.isoformat(), "status": "error", "lastSuccessfulCheck": None}))
             with patch.object(health, "SNAPSHOT", snapshot):
                 self.assertFalse(health.reserve_attempt(now + timedelta(hours=23, minutes=59)))
                 self.assertTrue(health.reserve_attempt(now + timedelta(hours=24)))
                 self.assertFalse(health.reserve_attempt(now + timedelta(hours=30)))
                 self.assertFalse(health.reserve_attempt(now - timedelta(hours=1)))
                 self.assertTrue(health.reserve_attempt(now + timedelta(hours=48)))
+
+    def test_successful_checks_are_two_weeks_apart_and_failures_retry_daily(self):
+        now = datetime(2026, 12, 2, 20, 0, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as temporary:
+            snapshot = Path(temporary) / "health.json"
+            snapshot.write_text(json.dumps({"checkedAt": now.isoformat(), "status": "ok"}))
+            with patch.object(health, "SNAPSHOT", snapshot):
+                self.assertFalse(health.reserve_attempt(now + timedelta(days=13, hours=23)))
+                self.assertTrue(health.reserve_attempt(now + timedelta(days=14)))
+                failed = now + timedelta(days=14)
+                snapshot.write_text(json.dumps({"checkedAt": failed.isoformat(), "status": "error", "lastSuccessfulCheck": {"checkedAt": now.isoformat()}}))
+                self.assertFalse(health.reserve_attempt(failed + timedelta(hours=23)))
+                self.assertTrue(health.reserve_attempt(failed + timedelta(hours=24)))
+        self.assertIn('"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"', health.REQUEST)
 
     def test_invalid_timestamp_does_not_allow_a_request(self):
         with tempfile.TemporaryDirectory() as temporary:
