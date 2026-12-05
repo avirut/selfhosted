@@ -28,7 +28,7 @@ services:
         max-file: "3"
 
   pelican-wings:
-    image: ghcr.io/pelican/wings:v1.0.0-rc.3@sha256:046c61f8df5c1363decc89f7777cb78f9b7b5230770b19d4588ab143a85589b4
+    image: ghcr.io/pelican/wings:v1.0.0-rc.4@sha256:f3b76eb36567e276aa551264938e62e36ce754fba884cd08271b272711d442fc
     container_name: pelican-wings
     restart: unless-stopped
     tty: true
