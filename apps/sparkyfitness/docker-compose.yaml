@@ -1,6 +1,6 @@
 services:
   sparkyfitness:
-    image: codewithcj/sparkyfitness:v1.12.1@sha256:2e9f8cc0c54229992439177f8a8744bdb95de6d61f0246af2a3214d393010e89
+    image: codewithcj/sparkyfitness:v1.13.2@sha256:df886aa5927ed891543297dd681072aabae1a1fd6833b6d38888db4c331ac5ef
     container_name: sparkyfitness
     restart: unless-stopped
     environment:
@@ -29,7 +29,7 @@ services:
         max-file: "3"
 
   sparkyfitness-server:
-    image: codewithcj/sparkyfitness_server:v1.12.1@sha256:881ae2aa79793696c7bf5743d638f35bac93f325b1a4bde796c21de930c31965
+    image: codewithcj/sparkyfitness_server:v1.13.2@sha256:558144b437090029021a90741678b04dedf81f0c387c02276d2855f7f5fd3334
     container_name: sparkyfitness-server
     restart: unless-stopped
     env_file:
