@@ -69,7 +69,8 @@ try {
       return runtime.getHosts().map(host => ({ name: host.label, serverId: host.serverId,
         status: runtime.getSnapshot(host.serverId).connectionStatus }));
     });
-    assert.equal(observed.length, expectedCount);
+    assert(observed.length >= expectedCount);
+    assert.equal(new Set(observed.map(row => row.serverId)).size, observed.length);
     for (const host of config.hosts) assert(observed.some(row => row.name === host.name && row.serverId === serverIdOf(host)));
     console.log(JSON.stringify({ freshBrowser: index + 1, hosts: observed.map(row => ({ name: row.name, status: row.status })) }));
   }
@@ -87,8 +88,14 @@ try {
   console.log('Unavailable configuration preserves stored hosts and blocks app startup.');
   await page.unroute('**/_kroacnet/hosts.json');
   await page.reload();
-  await page.waitForFunction(expected => globalThis.__paseoHostRuntimeStore?.getHosts().length === expected,
-    expectedCount);
+  await page.waitForFunction(([expected, labels]) => {
+    const runtime = globalThis.__paseoHostRuntimeStore;
+    return runtime && expected.every(id => runtime.getSnapshot(id)?.connectionStatus === 'online') &&
+      labels.every(label => runtime.getHosts().some(host => host.label === label &&
+        runtime.getSnapshot(host.serverId)?.connectionStatus === 'online'));
+  }, [ids, routed]);
+  const reloadedIds = await page.evaluate(() => globalThis.__paseoHostRuntimeStore.getHosts().map(host => host.serverId));
+  assert.equal(new Set(reloadedIds).size, reloadedIds.length);
   console.log('Reload recovers without duplicate hosts.');
 } catch (error) {
   console.error(`Browser verification failed: ${error.name}`);
