@@ -23,4 +23,5 @@ RUN curl --fail --silent --show-error --location --retry 3 \
 COPY --chmod=0755 start-solidcraft /defaults/autostart
 
 COPY --chmod=0644 policy.json /etc/solidcraft/policy.json
+RUN chmod 0755 /etc/solidcraft
 COPY --chmod=0755 mcp-bridge /usr/local/bin/solidcraft-mcp
