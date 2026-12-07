@@ -1,0 +1,55 @@
+services:
+  karakeep:
+    image: ghcr.io/karakeep-app/karakeep:0.36.0@sha256:b6edd18580d4db13093fcddc6cd1fafc9787524a265c4060352f34c91ca8c9d2
+    container_name: karakeep
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /data
+      MEILI_ADDR: http://karakeep-meilisearch:7700
+      NEXTAUTH_URL: https://links.kroac.net
+      DISABLE_SIGNUPS: "true"
+      DISABLE_PASSWORD_AUTH: "true"
+      OAUTH_PROVIDER_NAME: Authentik
+      OAUTH_WELLKNOWN_URL: https://auth.kroac.net/application/o/karakeep/.well-known/openid-configuration
+      OAUTH_CLIENT_ID: karakeep
+      OAUTH_AUTO_REDIRECT: "true"
+      OAUTH_ALLOW_DANGEROUS_EMAIL_ACCOUNT_LINKING: "true"
+      DB_WAL_MODE: "true"
+      LOG_LEVEL: info
+      DISABLE_NEW_RELEASE_CHECK: "true"
+      CRAWLER_VIDEO_DOWNLOAD: "false"
+      CRAWLER_VIDEO_DOWNLOAD_ON_DEMAND: "false"
+    volumes:
+      - ~/selfhosted/data/karakeep/data:/data
+    networks:
+      - default
+      - proxy
+    depends_on:
+      - karakeep-meilisearch
+    mem_limit: 1536m
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  karakeep-meilisearch:
+    image: getmeili/meilisearch:v1.55.0@sha256:ff546679970126f8822e15d1b6a06bfbff1f2ce2e43f810cfb5258012f92de5c
+    container_name: karakeep-meilisearch
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      MEILI_NO_ANALYTICS: "true"
+    volumes:
+      - ~/selfhosted/data/karakeep/meilisearch:/meili_data
+    mem_limit: 512m
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  proxy:
+    external: true

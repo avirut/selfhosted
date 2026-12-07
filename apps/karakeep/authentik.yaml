@@ -1,0 +1,68 @@
+version: 1
+metadata:
+  name: Karakeep
+entries:
+  - model: authentik_providers_proxy.proxyprovider
+    id: karakeep-proxy-provider
+    identifiers:
+      name: Karakeep owner access
+    attrs:
+      mode: forward_single
+      external_host: https://links.kroac.net
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      intercept_header_auth: false
+  - model: authentik_core.application
+    id: karakeep-access-application
+    identifiers:
+      slug: karakeep-access
+    attrs:
+      name: Karakeep access
+      provider: !KeyOf karakeep-proxy-provider
+      meta_launch_url: blank://blank
+      policy_engine_mode: all
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf karakeep-access-application
+      order: 0
+    attrs:
+      user: !Find [authentik_core.user, [username, avirut]]
+      enabled: true
+  - model: authentik_providers_oauth2.oauth2provider
+    id: karakeep-oidc-provider
+    identifiers:
+      name: Provider for Karakeep
+    attrs:
+      client_type: public
+      client_id: karakeep
+      grant_types:
+        - authorization_code
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      redirect_uris:
+        - matching_mode: strict
+          url: https://links.kroac.net/api/auth/callback/custom
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      include_claims_in_id_token: true
+      property_mappings:
+        - !Find [authentik_providers_oauth2.scopemapping, [scope_name, openid]]
+        - !Find [authentik_providers_oauth2.scopemapping, [scope_name, profile]]
+        - !Find [authentik_providers_oauth2.scopemapping, [scope_name, email]]
+  - model: authentik_core.application
+    id: karakeep-application
+    identifiers:
+      slug: karakeep
+    attrs:
+      name: Karakeep
+      provider: !KeyOf karakeep-oidc-provider
+      meta_launch_url: https://links.kroac.net
+      policy_engine_mode: all
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf karakeep-application
+      order: 0
+    attrs:
+      user: !Find [authentik_core.user, [username, avirut]]
+      enabled: true
