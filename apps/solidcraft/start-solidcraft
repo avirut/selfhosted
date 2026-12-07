@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+
+mkdir -p /config/projects
+cd /config/projects
+exec solidcraft

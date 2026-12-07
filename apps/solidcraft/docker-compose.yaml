@@ -1,0 +1,44 @@
+services:
+  solidcraft:
+    image: selfhosted-local/solidcraft:0.57.0-1
+    build: .
+    platform: linux/amd64
+    container_name: solidcraft
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    shm_size: 512m
+    mem_limit: 3g
+    cpus: 3
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: America/Chicago
+      START_DOCKER: "false"
+      RESTART_APP: "true"
+      DISABLE_SUDO: "true"
+      DISABLE_TERMINALS: "true"
+      SELKIES_COMMAND_ENABLED: "false"
+      SELKIES_ENABLE_SHARING: "false"
+      SELKIES_ENABLE_COLLAB: "false"
+      FILE_MANAGER_PATH: /config/projects
+      SELKIES_FILE_TRANSFERS: upload,download
+    volumes:
+      - ${SOLIDCRAFT_STATE:-/var/lib/solidcraft/profile}:/config
+    networks:
+      - solidcraft
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -x solidcraft >/dev/null && curl -fsS http://127.0.0.1:3000/ >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+
+networks:
+  solidcraft:
+    external: true
