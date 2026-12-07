@@ -1,6 +1,6 @@
 services:
   solidcraft:
-    image: selfhosted-local/solidcraft:0.57.0-1
+    image: selfhosted-local/solidcraft:0.57.0-2
     build: .
     platform: linux/amd64
     container_name: solidcraft

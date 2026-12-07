@@ -20,6 +20,7 @@ RUN curl --fail --silent --show-error --location --retry 3 \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/solidcraft.deb \
     && rm -f /tmp/solidcraft.deb \
     && rm -rf /var/lib/apt/lists/*
-COPY start-solidcraft /defaults/autostart
+COPY --chmod=0755 start-solidcraft /defaults/autostart
 
-COPY policy.json /etc/solidcraft/policy.json
+COPY --chmod=0644 policy.json /etc/solidcraft/policy.json
+COPY --chmod=0755 mcp-bridge /usr/local/bin/solidcraft-mcp

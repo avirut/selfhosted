@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+project="/config/projects/$1"
+if [ ! -d "$project" ] || [ "$(realpath -- "$project")" != "$project" ] ||
+   [ "$(dirname -- "$project")" != /config/projects ]; then
+    printf '%s\n' 'Expected an existing project directory directly under /config/projects.' >&2
+    exit 1
+fi
+
+cd "$project"
+exec solidcraft-cli mcp --connect 127.0.0.1:27878 --require-allow-path --allow-path "$project"
