@@ -17,7 +17,7 @@ RUN curl --fail --silent --show-error --location --retry 3 \
       -o /tmp/solidcraft.deb \
     && echo "${SOLIDCRAFT_SHA256}  /tmp/solidcraft.deb" | sha256sum -c - \
     && apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/solidcraft.deb \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/solidcraft.deb xdg-desktop-portal xdg-desktop-portal-gtk \
     && rm -f /tmp/solidcraft.deb \
     && rm -rf /var/lib/apt/lists/*
 COPY --chmod=0755 start-solidcraft /defaults/autostart
