@@ -1,11 +1,11 @@
-FROM docker.io/library/node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS agents
+FROM docker.io/library/node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS agents
 WORKDIR /opt/solidcraft-agents
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
 FROM ghcr.io/linuxserver/baseimage-selkies:ubuntunoble@sha256:7cab02f9222937ad1e704cd904534d69a2300b2406af466241817be0ce1d0493
-ARG SOLIDCRAFT_VERSION=0.57.0
-ARG SOLIDCRAFT_SHA256=b8affadf869fcf274fbfd536ab915b03c31ca0b1486cbd38b8e8129b0f1b5114
+ARG SOLIDCRAFT_VERSION=0.61.0
+ARG SOLIDCRAFT_SHA256=7d5614ca2f663b000e8c37522267b8e9c0f7b2dcb1be63b0b3b7a714fe3f48d7
 LABEL org.opencontainers.image.version="${SOLIDCRAFT_VERSION}"
 COPY --from=agents /usr/local/bin/node /usr/local/bin/node
 COPY --from=agents /opt/solidcraft-agents /opt/solidcraft-agents
