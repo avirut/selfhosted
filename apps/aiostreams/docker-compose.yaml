@@ -1,6 +1,6 @@
 services:
   aiostreams:
-    image: ghcr.io/viren070/aiostreams:v2.38.1@sha256:1b90bc2fda70f365dff2ce98fc311a24708cca9841efe09aefe309cd4da1fb2c
+    image: ghcr.io/viren070/aiostreams:v2.39.0@sha256:2fe5173129c489f665079d823e7cd3d765ace4c8048187d341bce0bbce8c3ce6
     container_name: aiostreams
     user: "${PUID:-1000}:${PGID:-1000}"
     init: true
@@ -46,7 +46,7 @@ services:
         max-file: "3"
 
   stremthru:
-    image: muniftanjim/stremthru:0.105.4@sha256:947cfcb2601c67f2f21eb11bd1ea1e555889cec9e0b347cefd0c63754b9c641a
+    image: muniftanjim/stremthru:0.106.0@sha256:cf2cb61ee80142c102b0a3be73885b528959e04944cc9e0280a8f39401ef53bf
     container_name: aiostreams-stremthru
     user: "1000:1000"
     restart: unless-stopped
