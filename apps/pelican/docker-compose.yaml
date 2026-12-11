@@ -1,6 +1,6 @@
 services:
   pelican-panel:
-    image: ghcr.io/pelican/panel:v1.0.0-rc.4@sha256:1d38b9781b072729f5f9d78440a38a0513b879e61c2d4f2a9812200dee21a539
+    image: ghcr.io/pelican/panel:v1.0.0@sha256:77ba8367635d886e3dafd5f0db070ed20c5ee45de5c1ef98bd5a430d0cc1246e
     container_name: pelican-panel
     restart: unless-stopped
     env_file:
@@ -28,7 +28,7 @@ services:
         max-file: "3"
 
   pelican-wings:
-    image: ghcr.io/pelican/wings:v1.0.0-rc.4@sha256:f3b76eb36567e276aa551264938e62e36ce754fba884cd08271b272711d442fc
+    image: ghcr.io/pelican/wings:v1.0.0@sha256:1e1fe92f8c2b2489b4eed0cb34f22cff7b16c4783bf50c367a28ab8d149aabd5
     container_name: pelican-wings
     restart: unless-stopped
     tty: true
