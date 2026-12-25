@@ -159,7 +159,7 @@ def png(rows):
 def pack_files():
     files = {
         "pack.mcmeta": json.dumps(
-            {"pack": {"description": "Waymarks icons", "min_format": 97, "max_format": 99}}, indent=2
+            {"pack": {"description": "Waymarks icons", "min_format": 97, "max_format": 104}}, indent=2
         ).encode()
     }
     for name, grid in ICONS.items():
