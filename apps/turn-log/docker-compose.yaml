@@ -1,0 +1,20 @@
+name: turn-log
+
+services:
+  turn-log-db:
+    image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
+    container_name: turn-log-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: turn_log
+      POSTGRES_USER: turn_log
+      POSTGRES_PASSWORD: ${TURN_LOG_DB_PASSWORD:?Set TURN_LOG_DB_PASSWORD in .env}
+    volumes:
+      - ~/selfhosted/data/turn-log/postgres:/var/lib/postgresql
+    ports:
+      - 127.0.0.1:55433:5432
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U turn_log -d turn_log]
+      interval: 5s
+      timeout: 5s
+      retries: 20
