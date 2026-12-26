@@ -1,6 +1,6 @@
 services:
   pelican-panel:
-    image: ghcr.io/pelican/panel:v1.0.0@sha256:77ba8367635d886e3dafd5f0db070ed20c5ee45de5c1ef98bd5a430d0cc1246e
+    image: ghcr.io/pelican/panel:v1.0.1@sha256:8b69fedefb653688fd2012391a04d2c042cbce53aca6945977fdf2b1a5bb9b5e
     container_name: pelican-panel
     restart: unless-stopped
     env_file:
