@@ -1,6 +1,6 @@
 services:
   caddy-internal:
-    image: caddy:2.11.9-alpine@sha256:0bbb055bda6793c999bde78b1b5ce3e89f829fb031af2cf50056ea1246559fee
+    image: caddy:2.11.9-alpine@sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424
     container_name: caddy-internal
     restart: unless-stopped
     volumes:
