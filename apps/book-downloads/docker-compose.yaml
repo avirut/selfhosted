@@ -1,6 +1,6 @@
 services:
   books-gluetun:
-    image: qmcgaw/gluetun:v3.41.3
+    image: qmcgaw/gluetun:v3.41.4
     container_name: books-gluetun
     restart: unless-stopped
     cap_add:
