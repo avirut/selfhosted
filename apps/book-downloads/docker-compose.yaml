@@ -96,6 +96,7 @@ services:
       - TZ=America/Chicago
       - PUID=1000
       - PGID=1000
+      - STALE_TORRENT_HOURS=0
     volumes:
       - ~/selfhosted/data/shelfmark/config:/config
       - ~/selfhosted/data/books/incoming:/books
