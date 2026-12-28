@@ -13,4 +13,7 @@
 /home/avirut/.local/share/ghost-story/models
 /home/avirut/Games
 /home/avirut/selfhosted/data/ollama
+/home/avirut/skyphos/artifacts/operations/20261224-larp-perf/prior
+/home/avirut/skyphos/artifacts/operations/larp/*/state/cache
+/home/avirut/skyphos/artifacts/operations/larp/*/state/pfx/drive_c/larp-cache*
 /usr/local/cuda-*
