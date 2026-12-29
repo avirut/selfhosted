@@ -1,0 +1,46 @@
+name: sidelight
+services:
+  api:
+    image: ghcr.io/second-light/sidelight-server:1.5.0@sha256:b5af87ce7488227d13ab777d503bfe5114e09bdf4d1763d2cdae994783ba58b3
+    restart: unless-stopped
+    environment:
+      SIDELIGHT_LISTEN: "0.0.0.0:8080"
+      SIDELIGHT_NETWORK: embedded
+      SIDELIGHT_ALLOW_WEB_SETUP: "${SIDELIGHT_ALLOW_WEB_SETUP:-0}"
+      SIDELIGHT_ALLOW_DEVICE_WRITES: "${SIDELIGHT_ALLOW_DEVICE_WRITES:-0}"
+      SIDELIGHT_ALLOW_NEW_CERTIFICATE: "${SIDELIGHT_ALLOW_NEW_CERTIFICATE:-0}"
+    volumes:
+      - type: bind
+        source: /var/lib/sidelight/data
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/sidelight/state
+        target: /state
+        bind:
+          create_host_path: false
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 60s
+    networks: [library, outbound]
+  web:
+    image: ghcr.io/second-light/sidelight-web:1.5.0@sha256:4b230970676f8f7b2fcb1f4013d35b5f7ba416c9c4a5baf2e646fd963214c9bb
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8787:8080"
+    read_only: true
+    tmpfs:
+      - /tmp:size=4m,mode=1777,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [default, library]
+
+networks:
+  library:
+    internal: true
+  outbound: {}
