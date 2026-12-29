@@ -30,6 +30,18 @@ services:
   web:
     image: ghcr.io/second-light/sidelight-web:1.5.0@sha256:4b230970676f8f7b2fcb1f4013d35b5f7ba416c9c4a5baf2e646fd963214c9bb
     restart: unless-stopped
+    command: ["/bin/sh", "/etc/caddy/start-web.sh"]
+    environment:
+      SIDELIGHT_TAILSCALE_LOGIN: "${SIDELIGHT_TAILSCALE_LOGIN:-}"
+    volumes:
+      - ./start-web.sh:/etc/caddy/start-web.sh:ro
+      - ./tailnet.caddy:/etc/caddy/tailnet.caddy:ro
+      - type: bind
+        source: /var/lib/sidelight/data/api-token
+        target: /run/secrets/sidelight-token
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
       api:
         condition: service_healthy

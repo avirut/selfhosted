@@ -1,0 +1,6 @@
+	@tailnetBrowser {
+		header Tailscale-User-Login "{$SIDELIGHT_TAILSCALE_LOGIN}"
+		not path /api/v1/enrollment /api/v1/enrollment/*
+		not header Authorization "Bearer *"
+	}
+	request_header @tailnetBrowser Authorization "Basic {env.SIDELIGHT_INTERNAL_AUTH}"
