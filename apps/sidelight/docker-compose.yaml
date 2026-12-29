@@ -1,7 +1,9 @@
 name: sidelight
 services:
   api:
-    image: ghcr.io/second-light/sidelight-server:1.5.0@sha256:b5af87ce7488227d13ab777d503bfe5114e09bdf4d1763d2cdae994783ba58b3
+    image: selfhosted-local/sidelight-server:1.5.0-1
+    build: .
+    pull_policy: never
     restart: unless-stopped
     environment:
       SIDELIGHT_LISTEN: "0.0.0.0:8080"
