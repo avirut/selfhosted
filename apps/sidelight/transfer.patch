@@ -1,0 +1,314 @@
+--- a/apps/sidelight-enroll/src/unix/signing.rs
++++ b/apps/sidelight-enroll/src/unix/signing.rs
+@@ -483,0 +484 @@
++            _: Option<&Path>,
+--- a/apps/sidelight-server/src/ops/tests.rs
++++ b/apps/sidelight-server/src/ops/tests.rs
+@@ -661,0 +662,26 @@
++
++#[tokio::test]
++async fn progress_is_private_to_the_running_job() {
++    let root = tempfile::tempdir().unwrap();
++    let state = test_state(root.path()).await;
++    let mut op = job("phone", "install");
++    let tmp = state.state.join("tmp");
++    fs::create_dir_all(&tmp).unwrap();
++    let dir = tempfile::Builder::new().prefix(&format!(".server-job-{}", op.id))
++        .rand_bytes(0).tempdir_in(&tmp).unwrap();
++    let path = dir.path().join("progress.json");
++    let good = json!({"stage":"uploading IPA","done":16,"total":40,"rate":8});
++    let mut input = good.clone();
++    input["extra"] = "hidden".into();
++    fs::write(&path, input.to_string()).unwrap();
++    assert_eq!(shown(&state, &op)["progress"], good);
++    assert!(shown(&state, &job("phone", "install"))["progress"].is_null());
++    op.status = "succeeded".into();
++    assert!(shown(&state, &op)["progress"].is_null());
++    op.status = "running".into();
++    for bad in [json!({"stage":"unexpected","done":1,"total":2,"rate":0}),
++                json!({"stage":"uploading IPA","done":3,"total":2,"rate":0})] {
++        fs::write(&path, bad.to_string()).unwrap();
++        assert!(shown(&state, &op)["progress"].is_null());
++    }
++}
+--- a/apps/sidelight-enroll/src/unix/deliver.rs
++++ b/apps/sidelight-enroll/src/unix/deliver.rs
+@@ -34,0 +35,10 @@
++fn report(stage: &str, done: u64, total: u64, rate: u64) {
++    let Some(path) = std::env::var_os("SIDELIGHT_PROGRESS_FILE") else { return };
++    let path = PathBuf::from(path);
++    let tmp = path.with_extension("new");
++    let value = serde_json::json!({"stage": stage, "done": done, "total": total, "rate": rate});
++    if std::fs::write(&tmp, value.to_string()).is_ok() {
++        let _ = std::fs::rename(tmp, path);
++    }
++}
++
+@@ -47,0 +58 @@
++        report(what, 0, 0, 0);
+@@ -156,0 +168 @@
++        archive: Option<&Path>,
+@@ -189,0 +202 @@
++        archive: Option<&Path>,
+@@ -191,0 +205,15 @@
++        if let Some(archive) = archive {
++            let tick = sent.clone();
++            let mut start = None;
++            let mut last = std::time::Instant::now();
++            let upload = move |done: u64, total: u64| {
++                let began = start.get_or_insert_with(std::time::Instant::now);
++                if done == 0 || done == total || last.elapsed() >= Duration::from_millis(250) {
++                    last = std::time::Instant::now();
++                    let rate = done.saturating_mul(1000) / (began.elapsed().as_millis() as u64).max(1);
++                    report("uploading IPA", done, total, rate);
++                }
++                tick(10 + (done.saturating_mul(40) / total.max(1)).min(39) as i32);
++            };
++            return self.install_archive(app, archive, upload, sent).await;
++        }
+@@ -346 +374 @@
+-pub async fn install(ipad: &impl Ipad, app: &App, paced: bool, progress: &Progress) -> Run<()> {
++pub async fn install(ipad: &impl Ipad, app: &App, archive: Option<&Path>, paced: bool, progress: &Progress) -> Run<()> {
+@@ -349 +377,2 @@
+-    let sending = ipad.install(&app.folder, move |percent| {
++    let archive_mode_is_folder = archive.is_none();
++    let sending = ipad.install(&app.folder, archive, move |percent| {
+@@ -352,0 +382,3 @@
++            report("installing on device", ((percent - 50) * 2).clamp(0, 100) as u64, 100, 0);
++        } else if archive_mode_is_folder && percent >= 10 {
++            report("uploading folder", ((percent - 10) * 100 / 40) as u64, 100, 0);
+@@ -546,0 +579 @@
++            _: Option<&Path>,
+@@ -724 +757 @@
+-            let result = install(&ipad, &app(), true, &Progress::default()).await;
++            let result = install(&ipad, &app(), None, true, &Progress::default()).await;
+@@ -743 +776 @@
+-            assert_eq!(install(&ipad, &app(), paced, &progress).await, end);
++            assert_eq!(install(&ipad, &app(), None, paced, &progress).await, end);
+--- a/apps/sidelight-enroll/src/unix/execute.rs
++++ b/apps/sidelight-enroll/src/unix/execute.rs
+@@ -860,0 +861,14 @@
++        let archive = if !profiles_only && !device.apple_tv
++            && std::env::var("SIDELIGHT_INSTALL_FORMAT").as_deref() == Ok("ipa")
++        {
++            progress.doing("packing the IPA");
++            if !app.folder.is_dir() || folder_bytes(&app.folder) > DIRECT_LIMIT {
++                return Err(Code::TooLargeForRoute);
++            }
++            let packed = self.opened.get_install_archive(&app.folder, EXPORT_LIMIT)
++                .map_err(|e| package(&e))?;
++            Some(packed)
++        } else {
++            None
++        };
++
+@@ -870 +884,4 @@
+-        let size = folder_bytes(&app.folder);
++        let mut size = folder_bytes(&app.folder);
++        if let Some(file) = &archive {
++            size = size.max(std::fs::metadata(file).map_err(|_| Code::InternalError)?.len());
++        }
+@@ -918 +935 @@
+-            let result = deliver::install(device, &app, paced, progress).await;
++            let result = deliver::install(device, &app, archive.as_deref(), paced, progress).await;
+@@ -1863,0 +1881 @@
++            _: Option<&Path>,
+--- a/apps/sidelight-server/src/ops/dispatch.rs
++++ b/apps/sidelight-server/src/ops/dispatch.rs
+@@ -350 +350,2 @@
+-        .prefix(".server-job-")
++        .prefix(&format!(".server-job-{}", job.id))
++        .rand_bytes(0)
+@@ -412,0 +414,2 @@
++        .env("SIDELIGHT_PROGRESS_FILE", dir.join("progress.json"))
++        .env("SIDELIGHT_INSTALL_FORMAT", std::env::var("SIDELIGHT_INSTALL_FORMAT").unwrap_or_default())
+--- a/apps/sidelight-server/src/ops.rs
++++ b/apps/sidelight-server/src/ops.rs
+@@ -342,0 +343,20 @@
++fn progress(state: &Path, id: &str) -> Option<Value> {
++    if !valid_id(id) {
++        return None;
++    }
++    let file = state.join("tmp").join(format!(".server-job-{id}")).join("progress.json");
++    let bytes = fs::read(file).ok()?;
++    let info: Value = serde_json::from_slice(&bytes).ok()?;
++    let stage = info["stage"].as_str()?;
++    if !matches!(stage, "reading the request" | "reaching the device" | "opening the app"
++        | "looking at the device" | "changing the app" | "asking Apple" | "signing the app"
++        | "packing the IPA" | "sending it" | "uploading IPA" | "uploading folder"
++        | "installing on device" | "checking the result") {
++        return None;
++    }
++    let done = info["done"].as_u64()?;
++    let total = info["total"].as_u64()?;
++    let rate = info["rate"].as_u64()?;
++    (done <= total).then(|| json!({"stage":stage, "done":done, "total":total, "rate":rate}))
++}
++
+@@ -347,0 +368,2 @@
++    } else if job.status == "running" && let Some(info) = progress(&s.state, &job.id) {
++        row["progress"] = info;
+--- a/apps/sidelight-web/public/api.js
++++ b/apps/sidelight-web/public/api.js
+@@ -86,0 +87 @@
++    progress: value.status === 'running' ? value.progress : null,
+--- a/apps/sidelight-web/public/app.js
++++ b/apps/sidelight-web/public/app.js
+@@ -814 +814,32 @@
+-const bar = (label) => el('progress', { 'aria-label': label });
++function bar(label, op) {
++  const info = op?.progress;
++  if (!info?.stage) return el('progress', { 'aria-label': label });
++  const { stage, done, total, rate } = info;
++  const heading = {
++    'reading the request': 'Preparing',
++    'opening the app': 'Unpacking the app',
++    'reaching the device': 'Connecting to the device',
++    'looking at the device': 'Checking installed apps',
++    'changing the app': 'Preparing the app',
++    'asking Apple': 'Contacting Apple',
++    'signing the app': 'Signing the app',
++    'packing the IPA': 'Packaging the signed app',
++    'sending it': 'Preparing the transfer',
++    'uploading IPA': 'Sending IPA',
++    'uploading folder': 'Sending app files',
++    'installing on device': 'Installing on device',
++    'checking the result': 'Verifying the installation',
++  }[stage] || label;
++  const measured = total > 0 && done >= 0 && done <= total;
++  const detail = [heading];
++  if (measured) detail.push(`${Math.floor(100 * done / total)}%`);
++  if (measured && stage === 'uploading IPA') {
++    detail.push(`${size(done)} of ${size(total)}`);
++    if (rate > 0) detail.push(`${size(rate)}/s avg`);
++  }
++  const text = detail.join(' · ');
++  return el('div', {}, el('small', {}, text), el('progress', {
++    'aria-label': heading, 'aria-valuetext': text,
++    max: measured ? total : undefined, value: measured ? done : undefined,
++  }));
++}
+@@ -874 +905 @@
+-    active && !fleet.error ? bar('Working') : null,
++    active && !fleet.error ? bar('Working', active) : null,
+@@ -949 +980 @@
+-    mine && !fleet.error ? bar(`${doing(mine.action)} ${app.name}`) : null,
++    mine && !fleet.error ? bar(`${doing(mine.action)} ${app.name}`, mine) : null,
+--- a/crates/sidelight_utils/src/package.rs
++++ b/crates/sidelight_utils/src/package.rs
+@@ -175 +175 @@
+-        self.archive(path, u64::MAX, shown)
++        self.archive(path, u64::MAX, false, shown)
+@@ -181 +181,11 @@
+-        self.archive(path, limit, |_| {})
++        self.archive(path, limit, false, |_| {})
++    }
++
++    pub fn get_install_archive(&self, app: &PathBuf, limit: u64) -> Result<PathBuf, Error> {
++        if app.parent() != Some(self.payload().as_path())
++            || app.extension().is_none_or(|ext| ext != "app")
++            || !fs::symlink_metadata(app)?.is_dir()
++        {
++            return Err(Error::PackageNotAsDescribed);
++        }
++        self.archive(app, limit, true, |_| {})
+@@ -187,0 +198 @@
++        installing: bool,
+@@ -190,0 +202,3 @@
++            if installing {
++                return Err(Error::PackageNotAsDescribed);
++            }
+@@ -215 +229,8 @@
+-            let payload = packing::Folder::open(&self.payload())?;
++            let (payload, name) = if installing {
++                let leaf = path.file_name().ok_or(Error::PackageNotAsDescribed)?;
++                let name = Path::new("Payload").join(leaf);
++                zip.add_directory(name.to_string_lossy(), options)?;
++                (packing::Folder::open(path)?, name)
++            } else {
++                (packing::Folder::open(&self.payload())?, PathBuf::from("Payload"))
++            };
+@@ -219 +240 @@
+-                Path::new("Payload"),
++                &name,
+@@ -220,0 +242 @@
++                installing,
+@@ -428,0 +451 @@
++    installing: bool,
+@@ -451,0 +475,6 @@
++                #[cfg(unix)]
++                let options = if installing {
++                    use std::os::unix::fs::PermissionsExt;
++                    let exec = file.metadata()?.permissions().mode() & 0o111 != 0;
++                    options.unix_permissions(if exec { 0o755 } else { 0o644 })
++                } else { options };
+@@ -465 +494 @@
+-                add_folder(zip, child, &path, options, packed)?;
++                add_folder(zip, child, &path, options, installing, packed)?;
+@@ -1108,0 +1138,18 @@
++    #[cfg(unix)]
++    #[test]
++    fn delivery_uses_the_signed_payload_and_preserves_executables() {
++        let (_stage, package, app) = app_with(&[]);
++        fs::write(app.join("embedded.mobileprovision"), b"updated").unwrap();
++        fs::write(app.parent().unwrap().join("extra"), b"excluded").unwrap();
++        assert!(package.get_install_archive(&app, 10).is_err());
++        let packed = package.get_install_archive(&app, 1 << 20).unwrap();
++        assert_ne!(packed, *package.package_file());
++        let mut zip = ZipArchive::new(fs::File::open(packed).unwrap()).unwrap();
++        assert!(zip.by_name("Payload/extra").is_err());
++        let name = "Payload/A.app/F.framework/Versions/A/F";
++        assert_eq!(zip.by_name(name).unwrap().unix_mode().unwrap() & 0o777, 0o755);
++        let mut text = String::new();
++        zip.by_name("Payload/A.app/embedded.mobileprovision").unwrap().read_to_string(&mut text).unwrap();
++        assert_eq!(text, "updated");
++    }
++
+--- a/crates/sidelight_utils/src/update.rs
++++ b/crates/sidelight_utils/src/update.rs
+@@ -347,0 +348 @@
++        ("PackageType", Value::from("Developer")),
+@@ -387 +388,40 @@
+-    run_install(to, &remote, &[], size_of(files), progress).await
++    let options = [("PackageType", Value::from("Developer"))];
++    run_install(to, &remote, &options, size_of(files), progress).await
++}
++
++impl crate::Device {
++    pub async fn install_archive(
++        &self,
++        app: &Path,
++        archive: &Path,
++        mut sent: impl FnMut(u64, u64) + Send,
++        progress: impl Fn(i32) + Send + Clone + 'static,
++    ) -> Result<(), Error> {
++        let _awake = self.kept_awake().await?;
++        let link = self.link(INSTALLATION_LABEL)?;
++        let id = bundle_id(app)?;
++        let to = To { link: &link, udid: &self.udid, bundle_id: &id };
++        let mut afc = link.afc().await?;
++        afc.mk_dir("PublicStaging").await.ok();
++        let remote = format!("PublicStaging/sidelight-{}.ipa", uuid::Uuid::new_v4());
++        let total = tokio::fs::metadata(archive).await?.len();
++        let mut done = 0;
++        sent(0, total);
++        let result = upload(&mut afc, archive, &remote, &mut async |n| {
++            done += n;
++            sent(done, total);
++        }).await;
++        if result.is_err() || done != total || total == 0 {
++            let _ = timeout(Duration::from_secs(3), afc.remove(&remote)).await;
++            result?;
++            return Err(Error::PackageNotAsDescribed);
++        }
++        let options = [("CFBundleIdentifier", Value::from(id.as_str()))];
++        progress(50);
++        let result = run_install(to, &remote, &options, crate::folder_bytes(app), move |percent| {
++            progress(percent);
++            async {}
++        }).await;
++        let _ = timeout(Duration::from_secs(3), afc.remove(&remote)).await;
++        result
++    }
+@@ -464 +503,0 @@
+-    dict.insert("PackageType".into(), Value::from("Developer"));

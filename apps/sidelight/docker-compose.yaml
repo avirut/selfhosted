@@ -1,13 +1,16 @@
 name: sidelight
 services:
   api:
-    image: selfhosted-local/sidelight-server:1.5.0-1
-    build: .
+    image: selfhosted-local/sidelight-server:1.5.0-2
+    build:
+      context: .
+      target: api
     pull_policy: never
     restart: unless-stopped
     environment:
       SIDELIGHT_LISTEN: "0.0.0.0:8080"
       SIDELIGHT_NETWORK: embedded
+      SIDELIGHT_INSTALL_FORMAT: "${SIDELIGHT_INSTALL_FORMAT:-ipa}"
       SIDELIGHT_ALLOW_WEB_SETUP: "${SIDELIGHT_ALLOW_WEB_SETUP:-0}"
       SIDELIGHT_ALLOW_DEVICE_WRITES: "${SIDELIGHT_ALLOW_DEVICE_WRITES:-0}"
       SIDELIGHT_ALLOW_NEW_CERTIFICATE: "${SIDELIGHT_ALLOW_NEW_CERTIFICATE:-0}"
@@ -28,7 +31,11 @@ services:
     stop_grace_period: 60s
     networks: [library, outbound]
   web:
-    image: ghcr.io/second-light/sidelight-web:1.5.0@sha256:4b230970676f8f7b2fcb1f4013d35b5f7ba416c9c4a5baf2e646fd963214c9bb
+    image: selfhosted-local/sidelight-web:1.5.0-2
+    build:
+      context: .
+      target: web
+    pull_policy: never
     restart: unless-stopped
     command: ["/bin/sh", "/etc/caddy/start-web.sh"]
     environment:
