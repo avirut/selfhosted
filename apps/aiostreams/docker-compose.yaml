@@ -1,6 +1,6 @@
 services:
   aiostreams:
-    image: ghcr.io/viren070/aiostreams:v2.39.3@sha256:973f9c7cc33eb18d6f8330f30db23bbfaadb61c3fe13b694df4c541c40ac2c44
+    image: ghcr.io/viren070/aiostreams:v2.39.5@sha256:641522ee248a291aeaccf400ee7b7c57985a90fe2627fee0fb6f614dbe6d9005
     container_name: aiostreams
     user: "${PUID:-1000}:${PGID:-1000}"
     init: true
