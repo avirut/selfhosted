@@ -4,8 +4,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
 FROM ghcr.io/linuxserver/baseimage-selkies:ubuntunoble@sha256:7cab02f9222937ad1e704cd904534d69a2300b2406af466241817be0ce1d0493
-ARG SOLIDCRAFT_VERSION=0.73.0
-ARG SOLIDCRAFT_SHA256=6683a8f19fd084a6485124277a6a6af13ee96af40d94964ab72833eff989912c
+ARG SOLIDCRAFT_VERSION=0.80.0
+ARG SOLIDCRAFT_SHA256=3e729598af20786cea64804a9e85cefae38326b37588579396a2cb8f771a22a1
 LABEL org.opencontainers.image.version="${SOLIDCRAFT_VERSION}"
 COPY --from=agents /usr/local/bin/node /usr/local/bin/node
 COPY --from=agents /opt/solidcraft-agents /opt/solidcraft-agents
