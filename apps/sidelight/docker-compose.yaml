@@ -1,7 +1,7 @@
 name: sidelight
 services:
   api:
-    image: selfhosted-local/sidelight-server:1.5.0-2
+    image: selfhosted-local/sidelight-server:1.6.2-1
     build:
       context: .
       target: api
@@ -31,7 +31,7 @@ services:
     stop_grace_period: 60s
     networks: [library, outbound]
   web:
-    image: selfhosted-local/sidelight-web:1.5.0-2
+    image: selfhosted-local/sidelight-web:1.6.2-1
     build:
       context: .
       target: web

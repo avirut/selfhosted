@@ -102,16 +102,16 @@
 +            None
 +        };
 +
-@@ -870 +884,4 @@
+@@ -871 +885,4 @@
 -        let size = folder_bytes(&app.folder);
 +        let mut size = folder_bytes(&app.folder);
 +        if let Some(file) = &archive {
 +            size = size.max(std::fs::metadata(file).map_err(|_| Code::InternalError)?.len());
 +        }
-@@ -918 +935 @@
+@@ -919 +936 @@
 -            let result = deliver::install(device, &app, paced, progress).await;
 +            let result = deliver::install(device, &app, archive.as_deref(), paced, progress).await;
-@@ -1863,0 +1881 @@
+@@ -1869,0 +1887 @@
 +            _: Option<&Path>,
 --- a/apps/sidelight-server/src/ops/dispatch.rs
 +++ b/apps/sidelight-server/src/ops/dispatch.rs
@@ -196,10 +196,10 @@
 +    mine && !fleet.error ? bar(`${doing(mine.action)} ${app.name}`, mine) : null,
 --- a/crates/sidelight_utils/src/package.rs
 +++ b/crates/sidelight_utils/src/package.rs
-@@ -175 +175 @@
+@@ -173 +173 @@
 -        self.archive(path, u64::MAX, shown)
 +        self.archive(path, u64::MAX, false, shown)
-@@ -181 +181,11 @@
+@@ -179 +179,11 @@
 -        self.archive(path, limit, |_| {})
 +        self.archive(path, limit, false, |_| {})
 +    }
@@ -212,13 +212,13 @@
 +            return Err(Error::PackageNotAsDescribed);
 +        }
 +        self.archive(app, limit, true, |_| {})
-@@ -187,0 +198 @@
+@@ -185,0 +196 @@
 +        installing: bool,
-@@ -190,0 +202,3 @@
+@@ -188,0 +200,3 @@
 +            if installing {
 +                return Err(Error::PackageNotAsDescribed);
 +            }
-@@ -215 +229,8 @@
+@@ -213 +227,8 @@
 -            let payload = packing::Folder::open(&self.payload())?;
 +            let (payload, name) = if installing {
 +                let leaf = path.file_name().ok_or(Error::PackageNotAsDescribed)?;
@@ -228,24 +228,28 @@
 +            } else {
 +                (packing::Folder::open(&self.payload())?, PathBuf::from("Payload"))
 +            };
-@@ -219 +240 @@
+@@ -217 +238 @@
 -                Path::new("Payload"),
 +                &name,
-@@ -220,0 +242 @@
+@@ -218,0 +240 @@
 +                installing,
-@@ -428,0 +451 @@
+@@ -442,0 +465 @@
 +    installing: bool,
-@@ -451,0 +475,6 @@
+@@ -464,0 +488,6 @@
 +                #[cfg(unix)]
 +                let options = if installing {
 +                    use std::os::unix::fs::PermissionsExt;
 +                    let exec = file.metadata()?.permissions().mode() & 0o111 != 0;
 +                    options.unix_permissions(if exec { 0o755 } else { 0o644 })
 +                } else { options };
-@@ -465 +494 @@
+@@ -479 +508 @@
 -                add_folder(zip, child, &path, options, packed)?;
 +                add_folder(zip, child, &path, options, installing, packed)?;
-@@ -1108,0 +1138,18 @@
+@@ -1122,0 +1152 @@
++
+@@ -1123,0 +1154,18 @@
++    }
++
 +    #[cfg(unix)]
 +    #[test]
 +    fn delivery_uses_the_signed_payload_and_preserves_executables() {
@@ -262,8 +266,6 @@
 +        let mut text = String::new();
 +        zip.by_name("Payload/A.app/embedded.mobileprovision").unwrap().read_to_string(&mut text).unwrap();
 +        assert_eq!(text, "updated");
-+    }
-+
 --- a/crates/sidelight_utils/src/update.rs
 +++ b/crates/sidelight_utils/src/update.rs
 @@ -347,0 +348 @@
