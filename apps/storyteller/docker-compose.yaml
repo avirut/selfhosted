@@ -1,6 +1,6 @@
 services:
   storyteller:
-    image: registry.gitlab.com/storyteller-platform/storyteller:web-v2.14.21
+    image: registry.gitlab.com/storyteller-platform/storyteller:web-v3.0.1
     container_name: storyteller
     restart: unless-stopped
     cpus: 4
